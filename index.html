@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prioritering af strategiske initiativer</title>
+<style>
+  :root {
+    --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781; --text-accent:#2a78d6; --text-danger:#d03b3b;
+    --surface-0:#f5f4f0; --surface-1:#f1efe8; --surface-2:#ffffff;
+    --border:rgba(11,11,11,0.10); --border-strong:rgba(11,11,11,0.22);
+    --bg-danger:rgba(208,59,59,0.10);
+    --radius:8px; --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    --grid:#e1e0d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781; --text-accent:#3987e5; --text-danger:#e66767;
+      --surface-0:#191918; --surface-1:#1f1f1e; --surface-2:#262625;
+      --border:rgba(255,255,255,0.10); --border-strong:rgba(255,255,255,0.22);
+      --bg-danger:rgba(230,103,103,0.14);
+      --grid:#2c2c2a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size:14px; color:var(--text-primary); background:var(--surface-0);
+    margin:0; padding:2rem 1rem; line-height:1.5;
+  }
+  .app { max-width:900px; margin:0 auto; background:var(--surface-2); border:0.5px solid var(--border); border-radius:14px; padding:1.5rem 1.75rem; }
+  h1 { font-size:22px; font-weight:500; margin:0 0 0.25rem; }
+  .subtitle { font-size:13px; color:var(--text-secondary); margin:0 0 1.5rem; }
+  .tabs { display:flex; gap:4px; border-bottom:0.5px solid var(--border); margin-bottom:1.25rem; flex-wrap:wrap; }
+  .tab { padding:8px 14px; font-size:13px; cursor:pointer; border:none; background:transparent; color:var(--text-secondary); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab.active { color:var(--text-primary); border-bottom-color:var(--text-accent); font-weight:500; }
+  .tab:hover { color:var(--text-primary); }
+  .panel { display:none; }
+  .panel.active { display:block; }
+  .sec-sub { font-size:13px; color:var(--text-secondary); margin:0 0 1rem; line-height:1.6; }
+  .metric-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:12px; margin:0 0 1.25rem; }
+  .metric { background:var(--surface-1); border-radius:var(--radius); padding:0.7rem 0.9rem; }
+  .metric .lbl { font-size:12px; color:var(--text-secondary); }
+  .metric .val { font-size:22px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .btn { background:transparent; border:0.5px solid var(--border-strong); border-radius:var(--radius); padding:6px 12px; font-size:13px; cursor:pointer; color:var(--text-primary); font-family:inherit; }
+  .btn:hover { background:var(--surface-1); }
+  .btn:active { transform:scale(0.98); }
+  .btn-danger:hover { background:var(--bg-danger); color:var(--text-danger); }
+  .card { background:var(--surface-2); border:0.5px solid var(--border); border-radius:12px; padding:1rem 1.1rem; margin-bottom:12px; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .card-head input.title { font-size:15px; font-weight:500; border:none; background:transparent; flex:1; padding:2px 0; color:var(--text-primary); font-family:inherit; }
+  .card-head input.title:focus { outline:none; border-bottom:0.5px solid var(--border-strong); }
+  .sliders { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px 18px; }
+  .slider-row { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-secondary); min-width:0; }
+  .slider-row .lab { line-height:1.3; }
+  .slider-track { display:flex; align-items:center; gap:8px; }
+  .slider-row input[type=range]{ flex:1; min-width:0; }
+  .slider-row .sv { min-width:16px; text-align:right; font-weight:500; color:var(--text-primary); font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .badge { font-size:12px; padding:3px 9px; border-radius:6px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .weights { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:1rem; }
+  .wchip { background:var(--surface-1); border-radius:var(--radius); padding:6px 10px; display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary); }
+  .wchip input { width:42px; text-align:center; }
+  input[type=number], input[type=text], textarea, select { font-family:inherit; color:var(--text-primary); background:var(--surface-2); border:0.5px solid var(--border-strong); border-radius:6px; padding:5px 7px; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--text-accent); }
+  table.grid { width:100%; border-collapse:collapse; font-size:13px; }
+  table.grid th { text-align:left; color:var(--text-muted); font-weight:500; padding:6px 6px; border-bottom:0.5px solid var(--border); font-size:12px; }
+  table.grid td { padding:7px 6px; border-bottom:0.5px solid var(--border); vertical-align:middle; }
+  .rank-pill { display:inline-block; min-width:22px; text-align:center; padding:2px 7px; border-radius:6px; font-size:12px; font-weight:500; }
+  .cap-row { display:grid; grid-template-columns:130px 1fr 90px; align-items:center; gap:10px; margin-bottom:12px; font-size:13px; }
+  .cap-bar-track { height:10px; background:var(--surface-1); border-radius:5px; overflow:hidden; }
+  .cap-bar-fill { height:100%; border-radius:5px; transition:width .3s; }
+  .over { color:var(--text-danger); }
+  select.decision { font-size:13px; padding:4px 6px; }
+  .save-note { font-size:12px; color:var(--text-muted); margin-left:8px; }
+  textarea.rationale { width:100%; min-height:34px; font-size:13px; resize:vertical; }
+  input[type=text].people { width:100%; font-size:13px; }
+  canvas { max-width:100%; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Prioritering af strategiske initiativer</h1>
+  <p class="subtitle">Vurdér, rangér, ressourcesæt og beslut jeres initiativer for året. Alt gemmes automatisk i denne browser.</p>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="panel" id="p-initiatives">
+    <div class="metric-row" id="m-init"></div>
+    <p class="sec-sub">Tilføj idéer frit, og justér skyderne efterhånden som jeres tanker udvikler sig. Hvert initiativ vurderes 1–5 på kriterierne; indsats indgår i kvadranten. Den vægtede score og den løbende rangering opdateres undervejs.</p>
+    <div class="weights" id="weights"></div>
+    <div id="init-list"></div>
+    <button class="btn" onclick="addInit()">+ Tilføj initiativ</button>
+  </div>
+
+  <div class="panel" id="p-ranking">
+    <p class="sec-sub">Alle initiativer rangeret efter vægtet score. Topvalget markeres grønt, de næste blåt — ingen uafgjorte tilladt, hvilket netop er pointen med øvelsen.</p>
+    <table class="grid"><thead><tr>
+      <th style="width:26%">Initiativ</th><th>Fit</th><th>Økonomi</th><th>Hastighed</th><th>Succes</th><th>Indsats</th><th>Score</th><th>Rang</th>
+    </tr></thead><tbody id="rank-body"></tbody></table>
+  </div>
+
+  <div class="panel" id="p-quadrant">
+    <p class="sec-sub">Vægtet værdi (uden indsats) på den lodrette akse, indsats på den vandrette. Hurtige gevinster ligger øverst til venstre; pengehuller nederst til højre. Hold musen over et punkt for detaljer.</p>
+    <div style="position:relative;width:100%;height:360px;">
+      <canvas id="quad" role="img" aria-label="Punktdiagram over initiativer efter vægtet værdi versus indsats">Værdi versus indsats-kvadrant.</canvas>
+    </div>
+  </div>
+
+  <div class="panel" id="p-capacity">
+    <p class="sec-sub">Angiv hvert initiativs træk på jeres begrænsede ressourcer (i kortene under Redigering), og sæt derefter den samlede kapacitet her. Søjlerne bliver røde, når efterspørgslen overstiger kapaciteten — jeres signal om at skære eller udskyde.</p>
+    <div id="cap-section"></div>
+  </div>
+
+  <div class="panel" id="p-register">
+    <p class="sec-sub">Den formelle beslutning. Sortér hvert initiativ i forfølg, udskyd eller afvis, tildel en ansvarlig, og notér hvorfor. Det er det dokument, I tager med ud af rummet — og næste år, hvorfor I sagde nej.</p>
+    <div class="metric-row" id="m-reg"></div>
+    <table class="grid"><thead><tr>
+      <th style="width:22%">Initiativ</th><th style="width:14%">Beslutning</th><th style="width:18%">Ansvarlig</th><th>Begrundelse</th>
+    </tr></thead><tbody id="reg-body"></tbody></table>
+    <div style="margin-top:12px;">
+      <button class="btn" onclick="exportData()">Eksportér som tekst</button>
+      <button class="btn btn-danger" onclick="resetAll()">Nulstil alle data</button>
+      <span class="save-note" id="save-note"></span>
+    </div>
+    <div id="export-out" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const STORE_KEY = 'strat-prio-da-v1';
+const criteria = [
+  {key:'fit', label:'Strategisk fit', w:3},
+  {key:'fin', label:'Økonomi', w:3},
+  {key:'speed', label:'Tid til værdi', w:2},
+  {key:'succ', label:'Succes­sandsynlighed', w:2},
+];
+const resources = ['Nøglepersoner','Ledelsestid','Budget'];
+const decisions = {
+  pursue:{label:'Forfølg', c:'#008300', bg:'rgba(0,131,0,.13)'},
+  defer:{label:'Udskyd', c:'#c98500', bg:'rgba(201,133,0,.14)'},
+  decline:{label:'Afvis', c:'#d03b3b', bg:'rgba(208,59,59,.13)'},
+  undecided:{label:'Ubesluttet', c:'var(--text-secondary)', bg:'var(--surface-1)'},
+};
+
+let state = null;
+function defaults(){
+  return {
+    weights: criteria.map(c=>c.w),
+    capacity: [6,5,8],
+    inits: [
+      {name:'Indtræden på nyt marked', fit:5,fin:4,speed:2,succ:3,effort:5, load:[4,3,5], decision:'undecided', owner:'', rationale:''},
+      {name:'Omlægning af prissætning', fit:4,fin:5,speed:4,succ:4,effort:2, load:[2,2,1], decision:'pursue', owner:'', rationale:''},
+      {name:'CRM-migrering', fit:2,fin:2,speed:2,succ:3,effort:4, load:[3,2,3], decision:'undecided', owner:'', rationale:''},
+      {name:'Fornyelse af onboarding', fit:4,fin:3,speed:4,succ:4,effort:2, load:[2,1,1], decision:'undecided', owner:'', rationale:''},
+    ]
+  };
+}
+
+function load(){
+  try { const raw = localStorage.getItem(STORE_KEY); state = raw ? JSON.parse(raw) : defaults(); }
+  catch(e){ state = defaults(); }
+  if(!state || !state.inits) state = defaults();
+  renderAll();
+}
+let saveTimer;
+function save(){
+  clearTimeout(saveTimer);
+  document.getElementById('save-note').textContent = 'Gemmer…';
+  saveTimer = setTimeout(()=>{
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); document.getElementById('save-note').textContent = 'Gemt'; }
+    catch(e){ document.getElementById('save-note').textContent = 'Kunne ikke gemme'; }
+  }, 400);
+}
+
+const css = getComputedStyle(document.documentElement);
+const ink = css.getPropertyValue('--text-muted').trim() || '#898781';
+const grid = css.getPropertyValue('--grid').trim() || '#e1e0d9';
+
+const wval = it => criteria.reduce((s,c,i)=> s + (Number(it[c.key])||0)*state.weights[i], 0);
+const maxV = () => criteria.reduce((s,c,i)=> s + 5*state.weights[i], 0);
+
+const TABS = [
+  ['p-initiatives','Redigering'],['p-ranking','Rangering'],['p-quadrant','Kvadrant'],['p-capacity','Kapacitet'],['p-register','Beslutningsregister']
+];
+let activeTab = 'p-initiatives';
+function renderTabs(){
+  document.getElementById('tabs').innerHTML = TABS.map(([id,label])=>
+    `<button class="tab ${id===activeTab?'active':''}" onclick="setTab('${id}')">${label}</button>`).join('');
+  TABS.forEach(([id])=> document.getElementById(id).classList.toggle('active', id===activeTab));
+}
+function setTab(id){ activeTab=id; renderTabs(); if(id==='p-quadrant') renderChart(); }
+
+function renderWeights(){
+  document.getElementById('weights').innerHTML = criteria.map((c,i)=>
+    `<span class="wchip">${c.label} ×<input type="number" min="0" max="5" value="${state.weights[i]}" oninput="setW(${i},this.value)"></span>`).join('');
+}
+function setW(i,v){ state.weights[i]=Number(v)||0; renderAll(); save(); }
+
+function rankMap(){
+  const ranked = state.inits.map((it,idx)=>({idx,s:wval(it)})).sort((a,b)=>b.s-a.s);
+  const m={}; ranked.forEach((r,p)=> m[r.idx]=p+1); return m;
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderEditor(){
+  const rm = rankMap();
+  const cri = [...criteria, {key:'effort', label:'Indsats'}];
+  document.getElementById('init-list').innerHTML = state.inits.map((it,i)=>{
+    const rank = rm[i], score = wval(it);
+    const rc = rank===1 ? '#008300' : rank<=2 ? '#2a78d6' : 'var(--text-secondary)';
+    const rbg = rank===1 ? 'rgba(0,131,0,.13)' : rank<=2 ? 'rgba(42,120,214,.13)' : 'var(--surface-1)';
+    const sliders = cri.map(c=>
+      `<div class="slider-row"><span class="lab">${c.label}</span><div class="slider-track"><input type="range" min="1" max="5" value="${it[c.key]}" oninput="setV(${i},'${c.key}',this.value)"><span class="sv">${it[c.key]}</span></div></div>`).join('');
+    const loads = resources.map((r,ri)=>
+      `<div class="slider-row"><span class="lab">${r}</span><div class="slider-track"><input type="range" min="0" max="5" value="${it.load[ri]}" oninput="setLoad(${i},${ri},this.value)"><span class="sv">${it.load[ri]}</span></div></div>`).join('');
+    return `<div class="card">
+      <div class="card-head">
+        <input class="title" type="text" value="${esc(it.name)}" oninput="setName(${i},this.value)">
+        <span class="badge" style="color:${rc};background:${rbg}">Score ${score} · #${rank}</span>
+        <button class="btn btn-danger" onclick="delInit(${i})" aria-label="Slet">✕</button>
+      </div>
+      <div class="sliders">${sliders}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin:12px 0 6px">Ressourcetræk (0–5)</div>
+      <div class="sliders">${loads}</div>
+    </div>`;
+  }).join('');
+}
+function setV(i,k,v){ state.inits[i][k]=Number(v); renderEditor(); renderMetrics(); save(); }
+function setLoad(i,ri,v){ state.inits[i].load[ri]=Number(v); renderEditor(); save(); }
+function setName(i,v){ state.inits[i].name=v; renderRank(); renderReg(); renderChart(); renderCap(); save(); }
+function addInit(){ state.inits.push({name:'Nyt initiativ',fit:3,fin:3,speed:3,succ:3,effort:3,load:resources.map(()=>2),decision:'undecided',owner:'',rationale:''}); renderAll(); save(); }
+function delInit(i){ state.inits.splice(i,1); renderAll(); save(); }
+
+function renderRank(){
+  const rm = rankMap();
+  document.getElementById('rank-body').innerHTML = state.inits.map((it,i)=>{
+    const rank=rm[i], score=wval(it);
+    const rc = rank===1?'#008300':rank<=2?'#2a78d6':'var(--text-secondary)';
+    const rbg = rank===1?'rgba(0,131,0,.13)':rank<=2?'rgba(42,120,214,.13)':'var(--surface-1)';
+    return `<tr>
+      <td>${esc(it.name)}</td><td>${it.fit}</td><td>${it.fin}</td><td>${it.speed}</td><td>${it.succ}</td><td>${it.effort}</td>
+      <td style="font-weight:500;font-variant-numeric:tabular-nums">${score}</td>
+      <td><span class="rank-pill" style="color:${rc};background:${rbg}">${rank}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+let chart;
+function renderChart(){
+  const el = document.getElementById('quad'); if(!el || typeof Chart==='undefined') return;
+  const pts = state.inits.map(it=>({x:Number(it.effort),y:wval(it),label:it.name}));
+  const mid = maxV()/2;
+  const quadLines = { id:'ql', beforeDraw(c){
+    const {ctx,chartArea:a,scales}=c; if(!a) return; ctx.save();
+    ctx.strokeStyle=grid; ctx.lineWidth=1;
+    const xm=scales.x.getPixelForValue(3), ym=scales.y.getPixelForValue(mid);
+    ctx.beginPath(); ctx.moveTo(xm,a.top); ctx.lineTo(xm,a.bottom); ctx.moveTo(a.left,ym); ctx.lineTo(a.right,ym); ctx.stroke();
+    ctx.fillStyle=ink; ctx.font='11px sans-serif';
+    ctx.textAlign='left'; ctx.fillText('Hurtige gevinster',a.left+6,a.top+14); ctx.fillText('Udfyldere',a.left+6,a.bottom-8);
+    ctx.textAlign='right'; ctx.fillText('Store væddemål',a.right-6,a.top+14); ctx.fillText('Pengehuller',a.right-6,a.bottom-8);
+    ctx.restore();
+  }};
+  if(chart) chart.destroy();
+  chart = new Chart(el,{ type:'scatter',
+    data:{datasets:[{data:pts,backgroundColor:'#2a78d6',pointRadius:9,pointHoverRadius:11}]},
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:8},
+      scales:{ x:{min:0.5,max:5.5,title:{display:true,text:'Indsats →',color:ink},ticks:{color:ink,stepSize:1},grid:{color:grid}},
+        y:{min:0,max:maxV(),title:{display:true,text:'Vægtet værdi →',color:ink},ticks:{color:ink},grid:{color:grid}} },
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw.label}: værdi ${c.raw.y}, indsats ${c.raw.x}`}}}},
+    plugins:[quadLines] });
+}
+
+function renderCap(){
+  const totals = resources.map((_,r)=> state.inits.reduce((s,it)=> s+(Number(it.load[r])||0),0));
+  document.getElementById('cap-section').innerHTML = resources.map((res,r)=>{
+    const dem=totals[r],cap=state.capacity[r],pct=Math.min(100,Math.round(dem/cap*100)),over=dem>cap;
+    return `<div class="cap-row"><span>${res}</span>
+      <div class="cap-bar-track"><div class="cap-bar-fill" style="width:${pct}%;background:${over?'#d03b3b':'#2a78d6'}"></div></div>
+      <span class="${over?'over':''}" style="text-align:right;font-variant-numeric:tabular-nums">${dem} / <input type="number" style="width:42px" min="1" value="${cap}" oninput="setCap(${r},this.value)"></span>
+    </div>`;
+  }).join('');
+}
+function setCap(r,v){ state.capacity[r]=Number(v)||1; renderCap(); renderMetrics(); save(); }
+
+function renderReg(){
+  document.getElementById('reg-body').innerHTML = state.inits.map((it,i)=>{
+    const opts = Object.entries(decisions).map(([k,d])=>`<option value="${k}" ${it.decision===k?'selected':''}>${d.label}</option>`).join('');
+    return `<tr>
+      <td>${esc(it.name)}</td>
+      <td><select class="decision" onchange="setDec(${i},this.value)">${opts}</select></td>
+      <td><input type="text" class="people" value="${esc(it.owner||'')}" placeholder="Tildel ansvarlig" oninput="setOwner(${i},this.value)"></td>
+      <td><textarea class="rationale" placeholder="Hvorfor denne beslutning?" oninput="setRat(${i},this.value)">${esc(it.rationale||'')}</textarea></td>
+    </tr>`;
+  }).join('');
+}
+function setDec(i,v){ state.inits[i].decision=v; renderMetrics(); save(); }
+function setOwner(i,v){ state.inits[i].owner=v; save(); }
+function setRat(i,v){ state.inits[i].rationale=v; save(); }
+
+function renderMetrics(){
+  const over = resources.filter((_,r)=> state.inits.reduce((s,it)=>s+(Number(it.load[r])||0),0) > state.capacity[r]).length;
+  const top = state.inits.length ? Math.max(...state.inits.map(wval)) : 0;
+  document.getElementById('m-init').innerHTML = `
+    <div class="metric"><div class="lbl">Initiativer</div><div class="val">${state.inits.length}</div></div>
+    <div class="metric"><div class="lbl">Højeste score</div><div class="val">${top}</div></div>
+    <div class="metric"><div class="lbl">Over kapacitet</div><div class="val ${over?'over':''}" style="${over?'color:var(--text-danger)':''}">${over}/${resources.length}</div></div>`;
+  const counts = {pursue:0,defer:0,decline:0,undecided:0};
+  state.inits.forEach(it=> counts[it.decision]=(counts[it.decision]||0)+1);
+  document.getElementById('m-reg').innerHTML = `
+    <div class="metric"><div class="lbl">Forfølg</div><div class="val" style="color:#008300">${counts.pursue}</div></div>
+    <div class="metric"><div class="lbl">Udskyd</div><div class="val" style="color:#c98500">${counts.defer}</div></div>
+    <div class="metric"><div class="lbl">Afvis</div><div class="val" style="color:#d03b3b">${counts.decline}</div></div>
+    <div class="metric"><div class="lbl">Ubesluttet</div><div class="val">${counts.undecided}</div></div>`;
+}
+
+function exportData(){
+  const rm = rankMap();
+  let out = 'PRIORITERING AF STRATEGISKE INITIATIVER\n'+new Date().toLocaleDateString('da-DK')+'\n\n';
+  const sorted = state.inits.map((it,i)=>({it,rank:rm[i]})).sort((a,b)=>a.rank-b.rank);
+  sorted.forEach(({it,rank})=>{
+    out += `#${rank} ${it.name} — score ${wval(it)} — ${decisions[it.decision].label.toUpperCase()}\n`;
+    if(it.owner) out += `   Ansvarlig: ${it.owner}\n`;
+    if(it.rationale) out += `   Begrundelse: ${it.rationale}\n`;
+  });
+  out += '\nKapacitet:\n';
+  resources.forEach((r,ri)=>{ const d=state.inits.reduce((s,it)=>s+it.load[ri],0); out+=`   ${r}: ${d}/${state.capacity[ri]}${d>state.capacity[ri]?' (OVER)':''}\n`; });
+  document.getElementById('export-out').innerHTML =
+    `<textarea style="width:100%;min-height:200px;font-family:var(--font-mono);font-size:12px">${esc(out)}</textarea>`;
+}
+function resetAll(){
+  if(!confirm('Nulstil alle data til standard? Dette kan ikke fortrydes.')) return;
+  state = defaults();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){}
+  renderAll();
+}
+
+function renderAll(){ renderTabs(); renderWeights(); renderEditor(); renderRank(); renderChart(); renderCap(); renderReg(); renderMetrics(); }
+load();
+</script>
+</body>
+</html>

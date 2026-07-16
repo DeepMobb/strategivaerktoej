@@ -12,6 +12,7 @@
     --bg-danger:rgba(208,59,59,0.10);
     --radius:8px; --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
     --grid:#e1e0d9;
+    --rw-red:#E4002B; --rw-red-dark:#B00020; --rw-charcoal:#2b2b2b;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -46,6 +47,12 @@
   .btn:hover { background:var(--surface-1); }
   .btn:active { transform:scale(0.98); }
   .btn-danger:hover { background:var(--bg-danger); color:var(--text-danger); }
+  .btn-primary { background:var(--rw-red); border-color:var(--rw-red); color:#fff; font-weight:500; }
+  .btn-primary:hover { background:var(--rw-red-dark); border-color:var(--rw-red-dark); }
+  .save-bar { display:flex; align-items:center; gap:12px; margin-bottom:1.25rem; padding:12px 14px; background:var(--surface-1); border-radius:12px; }
+  .save-status { font-size:13px; color:var(--text-secondary); opacity:0; transition:opacity .3s; }
+  .save-status.show { opacity:1; }
+  .save-status.ok { color:#008300; }
   .card { background:var(--surface-2); border:0.5px solid var(--border); border-radius:12px; padding:1rem 1.1rem; margin-bottom:12px; }
   .card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
   .card-head input.title { font-size:15px; font-weight:500; border:none; background:transparent; flex:1; padding:2px 0; color:var(--text-primary); font-family:inherit; }
@@ -86,6 +93,10 @@
   <div class="panel" id="p-initiatives">
     <div class="metric-row" id="m-init"></div>
     <p class="sec-sub">Tilføj idéer frit, og justér skyderne efterhånden som jeres tanker udvikler sig. Hvert initiativ vurderes 1–5 på kriterierne; indsats indgår i kvadranten. Den vægtede score og den løbende rangering opdateres undervejs.</p>
+    <div class="save-bar">
+      <button class="btn btn-primary" onclick="saveAndRefresh()">Gem og opdatér alle faner</button>
+      <span class="save-status" id="save-status"></span>
+    </div>
     <div class="weights" id="weights"></div>
     <div id="init-list"></div>
     <button class="btn" onclick="addInit()">+ Tilføj initiativ</button>
@@ -117,7 +128,7 @@
       <th style="width:22%">Initiativ</th><th style="width:14%">Beslutning</th><th style="width:18%">Ansvarlig</th><th>Begrundelse</th>
     </tr></thead><tbody id="reg-body"></tbody></table>
     <div style="margin-top:12px;">
-      <button class="btn" onclick="exportData()">Eksportér som tekst</button>
+      <button class="btn btn-primary" onclick="exportData()">Eksportér som PDF</button>
       <button class="btn btn-danger" onclick="resetAll()">Nulstil alle data</button>
       <span class="save-note" id="save-note"></span>
     </div>
@@ -170,6 +181,17 @@ function save(){
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); document.getElementById('save-note').textContent = 'Gemt'; }
     catch(e){ document.getElementById('save-note').textContent = 'Kunne ikke gemme'; }
   }, 400);
+}
+function saveAndRefresh(){
+  clearTimeout(saveTimer);
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch(e){}
+  renderAll();
+  const s = document.getElementById('save-status');
+  s.textContent = 'Gemt — alle faner er opdateret';
+  s.classList.add('show','ok');
+  clearTimeout(s._t);
+  s._t = setTimeout(()=>{ s.classList.remove('show'); }, 2500);
 }
 
 const css = getComputedStyle(document.documentElement);
@@ -314,19 +336,110 @@ function renderMetrics(){
     <div class="metric"><div class="lbl">Ubesluttet</div><div class="val">${counts.undecided}</div></div>`;
 }
 
+const RW_RED='#E4002B', RW_RED_DARK='#B00020', RW_CHAR='#2b2b2b';
+const decColors = { pursue:'#008300', defer:'#c98500', decline:'#d03b3b', undecided:'#8a8a8a' };
+
 function exportData(){
   const rm = rankMap();
-  let out = 'PRIORITERING AF STRATEGISKE INITIATIVER\n'+new Date().toLocaleDateString('da-DK')+'\n\n';
+  const today = new Date().toLocaleDateString('da-DK', {day:'numeric', month:'long', year:'numeric'});
   const sorted = state.inits.map((it,i)=>({it,rank:rm[i]})).sort((a,b)=>a.rank-b.rank);
-  sorted.forEach(({it,rank})=>{
-    out += `#${rank} ${it.name} — score ${wval(it)} — ${decisions[it.decision].label.toUpperCase()}\n`;
-    if(it.owner) out += `   Ansvarlig: ${it.owner}\n`;
-    if(it.rationale) out += `   Begrundelse: ${it.rationale}\n`;
-  });
-  out += '\nKapacitet:\n';
-  resources.forEach((r,ri)=>{ const d=state.inits.reduce((s,it)=>s+it.load[ri],0); out+=`   ${r}: ${d}/${state.capacity[ri]}${d>state.capacity[ri]?' (OVER)':''}\n`; });
-  document.getElementById('export-out').innerHTML =
-    `<textarea style="width:100%;min-height:200px;font-family:var(--font-mono);font-size:12px">${esc(out)}</textarea>`;
+  const counts = {pursue:0,defer:0,decline:0,undecided:0};
+  state.inits.forEach(it=> counts[it.decision]=(counts[it.decision]||0)+1);
+
+  const summaryChips = [
+    ['Forfølg', counts.pursue, decColors.pursue],
+    ['Udskyd', counts.defer, decColors.defer],
+    ['Afvis', counts.decline, decColors.decline],
+    ['Ubesluttet', counts.undecided, decColors.undecided],
+  ].map(([l,n,c])=>`<div class="chip"><div class="chip-n" style="color:${c}">${n}</div><div class="chip-l">${l}</div></div>`).join('');
+
+  const rows = sorted.map(({it,rank})=>{
+    const d = decisions[it.decision]; const dc = decColors[it.decision];
+    const scores = [['Fit',it.fit],['Økonomi',it.fin],['Hastighed',it.speed],['Succes',it.succ],['Indsats',it.effort]]
+      .map(([l,v])=>`<span class="sc"><b>${l}</b> ${v}</span>`).join('');
+    return `<div class="item">
+      <div class="item-top">
+        <div class="item-rank">#${rank}</div>
+        <div class="item-name">${esc(it.name)}</div>
+        <div class="item-score">Score ${wval(it)}</div>
+        <div class="item-dec" style="background:${dc}">${d.label}</div>
+      </div>
+      <div class="item-scores">${scores}</div>
+      ${it.owner?`<div class="item-meta"><b>Ansvarlig:</b> ${esc(it.owner)}</div>`:''}
+      ${it.rationale?`<div class="item-meta"><b>Begrundelse:</b> ${esc(it.rationale)}</div>`:''}
+    </div>`;
+  }).join('');
+
+  const capRows = resources.map((r,ri)=>{
+    const dem = state.inits.reduce((s,it)=>s+it.load[ri],0), cap=state.capacity[ri];
+    const over = dem>cap, pct=Math.min(100,Math.round(dem/cap*100));
+    return `<div class="cap">
+      <div class="cap-l">${r}</div>
+      <div class="cap-track"><div class="cap-fill" style="width:${pct}%;background:${over?RW_RED:'#4a4a4a'}"></div></div>
+      <div class="cap-v" style="${over?`color:${RW_RED};font-weight:700`:''}">${dem} / ${cap}${over?' ⚠':''}</div>
+    </div>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html><html lang="da"><head><meta charset="UTF-8"><title>Prioritering af strategiske initiativer</title>
+  <style>
+    * { box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:${RW_CHAR}; margin:0; font-size:13px; line-height:1.5; }
+    .page { max-width:760px; margin:0 auto; padding:0 0 40px; }
+    .band { background:${RW_RED}; color:#fff; padding:28px 36px; display:flex; align-items:center; justify-content:space-between; }
+    .band .mark { display:flex; align-items:center; gap:14px; }
+    .band .logo { width:34px; height:34px; background:#fff; position:relative; flex-shrink:0; }
+    .band .logo::before, .band .logo::after { content:''; position:absolute; bottom:6px; width:0; height:0; border-style:solid; }
+    .band .logo::before { left:6px; border-width:0 0 18px 9px; border-color:transparent transparent ${RW_RED} transparent; }
+    .band .logo::after { right:6px; border-width:0 9px 18px 0; border-color:transparent transparent ${RW_RED} transparent; }
+    .band h1 { font-size:20px; font-weight:700; margin:0; letter-spacing:.02em; }
+    .band .date { font-size:12px; opacity:.9; text-align:right; }
+    .body { padding:28px 36px 0; }
+    h2 { font-size:14px; font-weight:700; color:${RW_RED_DARK}; text-transform:uppercase; letter-spacing:.05em; margin:28px 0 12px; padding-bottom:6px; border-bottom:2px solid ${RW_RED}; }
+    .summary { display:flex; gap:10px; margin-bottom:8px; }
+    .chip { flex:1; background:#f6f6f6; border-radius:8px; padding:12px; text-align:center; }
+    .chip-n { font-size:26px; font-weight:700; line-height:1; }
+    .chip-l { font-size:11px; color:#666; margin-top:4px; text-transform:uppercase; letter-spacing:.04em; }
+    .item { border:1px solid #e2e2e2; border-left:4px solid ${RW_RED}; border-radius:8px; padding:14px 16px; margin-bottom:10px; page-break-inside:avoid; }
+    .item-top { display:flex; align-items:center; gap:12px; }
+    .item-rank { font-size:16px; font-weight:700; color:${RW_RED}; min-width:34px; }
+    .item-name { font-size:15px; font-weight:700; flex:1; }
+    .item-score { font-size:12px; color:#555; font-weight:500; }
+    .item-dec { color:#fff; font-size:11px; font-weight:700; padding:4px 12px; border-radius:20px; text-transform:uppercase; letter-spacing:.03em; }
+    .item-scores { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; }
+    .sc { background:#f4f4f4; border-radius:5px; padding:3px 9px; font-size:11px; color:#444; }
+    .sc b { color:${RW_CHAR}; font-weight:600; }
+    .item-meta { margin-top:8px; font-size:12px; color:#444; }
+    .item-meta b { color:${RW_CHAR}; }
+    .cap { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
+    .cap-l { width:130px; font-size:12px; font-weight:500; }
+    .cap-track { flex:1; height:12px; background:#eee; border-radius:6px; overflow:hidden; }
+    .cap-fill { height:100%; border-radius:6px; }
+    .cap-v { width:80px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; }
+    .foot { margin:32px 36px 0; padding-top:14px; border-top:1px solid #e2e2e2; font-size:10px; color:#999; text-align:center; }
+    @media print { body { font-size:12px; } .band { padding:24px 36px; } @page { margin:12mm; } }
+    @media screen { body { background:#f0f0f0; padding:24px 0; } .page { background:#fff; box-shadow:0 2px 12px rgba(0,0,0,.12); } }
+  </style></head><body>
+  <div class="page">
+    <div class="band">
+      <div class="mark"><div class="logo"></div><h1>Strategiske initiativer</h1></div>
+      <div class="date">Prioritering &amp; beslutninger<br>${today}</div>
+    </div>
+    <div class="body">
+      <h2>Oversigt</h2>
+      <div class="summary">${summaryChips}</div>
+      <h2>Rangerede initiativer &amp; beslutninger</h2>
+      ${rows}
+      <h2>Ressourcekapacitet</h2>
+      ${capRows}
+    </div>
+    <div class="foot">Genereret ${today} · Prioritering af strategiske initiativer</div>
+  </div>
+  <script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script>
+  </body></html>`;
+
+  const w = window.open('', '_blank');
+  if(!w){ alert('Tillad pop op-vinduer for at generere PDF.'); return; }
+  w.document.write(html); w.document.close();
 }
 function resetAll(){
   if(!confirm('Nulstil alle data til standard? Dette kan ikke fortrydes.')) return;

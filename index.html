@@ -387,10 +387,6 @@ function exportData(){
     .page { max-width:760px; margin:0 auto; padding:0 0 40px; }
     .band { background:${RW_RED}; color:#fff; padding:28px 36px; display:flex; align-items:center; justify-content:space-between; }
     .band .mark { display:flex; align-items:center; gap:14px; }
-    .band .logo { width:34px; height:34px; background:#fff; position:relative; flex-shrink:0; }
-    .band .logo::before, .band .logo::after { content:''; position:absolute; bottom:6px; width:0; height:0; border-style:solid; }
-    .band .logo::before { left:6px; border-width:0 0 18px 9px; border-color:transparent transparent ${RW_RED} transparent; }
-    .band .logo::after { right:6px; border-width:0 9px 18px 0; border-color:transparent transparent ${RW_RED} transparent; }
     .band h1 { font-size:20px; font-weight:700; margin:0; letter-spacing:.02em; }
     .band .date { font-size:12px; opacity:.9; text-align:right; }
     .body { padding:28px 36px 0; }
@@ -421,7 +417,7 @@ function exportData(){
   </style></head><body>
   <div class="page">
     <div class="band">
-      <div class="mark"><div class="logo"></div><h1>Strategiske initiativer</h1></div>
+      <div class="mark"><h1>Strategiske initiativer</h1></div>
       <div class="date">Prioritering &amp; beslutninger<br>${today}</div>
     </div>
     <div class="body">
